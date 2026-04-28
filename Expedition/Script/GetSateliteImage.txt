@@ -1,0 +1,72 @@
+# Get satellite image of corresponding flight day and safe to .tiff file
+extent = [-20, 70, 35, 82]
+
+date = '2026-03-15'
+wms = owslib.wms.WebMapService('https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?', version='1.1.1')
+
+#extent = (-5, 70, 35, 82)  # Svalbard region
+
+img = wms.getmap(
+    layers=['MODIS_Terra_CorrectedReflectance_TrueColor'],
+    srs='EPSG:4326',
+    bbox=extent,
+    size=(1960, 1080),
+    time=date,
+    format='image/png',
+    transparent=True
+)
+
+save the retrieved image to a file
+filename = f'../{date}_MODIS_corrected_reflectance.tiff' # you might change the directory here
+with open(filename, 'wb') as f:
+    f.write(img.read())
+
+read satellite orbits
+def cast_to_float(arr):
+    casted_float = np.empty(len(arr))
+    for i, ele in enumerate(arr):
+        if ele == '':
+            casted_float[i] = np.nan
+        else:
+            casted_float[i] = abs(float(ele))
+    return casted_float
+	
+# load the image using PIL
+filename = f'../{date}_MODIS_corrected_reflectance.tiff'
+img = Image.open(filename)
+
+img_extent = [-15.0, 40.0, 70.0, 82.0] # [5.0, 50.0, 60.0, 80.0]  # [min lon, max lon, min lat, max lat]
+
+map projection
+map_crs = ccrs.LambertConformal(central_longitude=4, central_latitude=70.0, standard_parallels=(30,60))
+data_crs = ccrs.PlateCarree()
+
+Make Plot
+fig = plt.figure(1, figsize=[10,10])
+ax = plt.subplot(1, 1, 1, projection=map_crs)
+n_colors = 6
+cmap = mpl.cm.get_cmap('viridis')
+color_positions = np.linspace(0, 1, n_colors)
+colors = [cmap(pos) for pos in color_positions]
+
+ax.set_extent([-20, 40, 70, 82], crs=data_crs) # set extent of image ([10, 28, 66, 74]: Kiruna, [10, 28, 66, 74]),[5, 12, 50.5, 55.5],
+
+some map features
+ax.set_title(f'MODIS image and RF01 from {date}', fontsize=15, fontweight='bold')
+ax.add_feature(cfeature.COASTLINE.with_scale('50m'), linewidth=1, zorder=3)
+ax.add_feature(cfeature.STATES.with_scale('50m'))
+ax.add_feature(cfeature.LAND.with_scale('50m'))
+ax.add_feature(cfeature.BORDERS.with_scale('50m'), linestyle=':', linewidth=1.5, zorder=3)
+
+#ax.add_feature(cfeature.OCEAN, facecolor='#0C0F22') # takes too much time to compile
+
+ylocs = np.arange(70, 90, 2) # 50, 56
+gl = ax.gridlines(draw_labels=True, ylocs=ylocs, x_inline=False, y_inline=False, alpha=0.7, linestyle='--')
+gl.right_labels = False
+gl.top_labels = False
+gl.rotate_labels = True
+gl.xlabel_style = {'size': 14, 'rotation': 5}
+gl.ylabel_style = {'size': 14}
+
+make the plots
+ax.imshow(img, origin='upper', extent=img_extent, transform=data_crs, zorder=2)`
